@@ -242,6 +242,16 @@ header p{font-size:13px;color:var(--text2);margin-top:10px;line-height:1.5}
 .post-btns.show{display:flex}
 
 footer{text-align:center;padding:30px 0 16px;font-size:11px;color:var(--text3)}
+
+/* NAME PICKER */
+.name-panel{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.name-input-wrap{flex:1;position:relative}
+.name-input{width:100%;background:var(--dark3);border:1px solid var(--border2);border-radius:var(--radius);padding:9px 12px;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:.06em;color:var(--text);outline:none;transition:border-color .15s}
+.name-input:focus{border-color:var(--gold)}
+.name-input::placeholder{color:var(--text3)}
+.name-regen{background:transparent;border:1px solid var(--border2);border-radius:var(--radius);padding:9px 12px;color:var(--text2);cursor:pointer;font-size:16px;flex-shrink:0;transition:all .15s;line-height:1}
+.name-regen:hover{background:var(--surface2);color:var(--text);border-color:var(--gold)}
+.name-lbl{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);margin-bottom:5px}
 </style>
 </head>
 <body>
@@ -253,6 +263,17 @@ footer{text-align:center;padding:30px 0 16px;font-size:11px;color:var(--text3)}
   <h1>Build-A<br><em>Footballer</em></h1>
   <p>Spin a nation. Pick a player. Steal one stat. Nine rounds.<br>One Frankenstein footballer. One World Cup.</p>
 </header>
+
+<!-- PLAYER NAME -->
+<div class="name-panel">
+  <div style="flex:1">
+    <div class="name-lbl">Your player's name</div>
+    <div class="name-input-wrap">
+      <input class="name-input" id="playerNameInput" type="text" maxlength="40" placeholder="Generate or type a name…" oninput="playerName=this.value.trim()">
+    </div>
+  </div>
+  <button class="name-regen" id="btnGenName" onclick="generateName()" title="Generate random name">🎲</button>
+</div>
 
 <!-- STEP INDICATOR -->
 <div class="steps" id="stepBar"></div>
@@ -880,6 +901,58 @@ const NICK_P=['The','Iron','Golden','El','Bulletproof','The Ghost of'];
 const NICK_M=['','One-Touch ','Press-Resistant ','Box-to-Box ','Left-Footed '];
 const NICK_T=['Maestro','Destroyer','Machine','Colossus','Phantom','General','Engine','Oracle'];
 
+/* ── NAME GENERATOR DATA ────────────────────────────────── */
+const NAME_FIRST=[
+  // Footballer first names
+  'Luca','Marco','Diego','Javier','Carlos','Lucas','Rafael','Mateo','Santiago','Andrés',
+  'Pierre','Thierry','Florian','Sébastien','Antoine','Romain','Axel','Hugo',
+  'Kai','Leon','Jonas','Max','Felix','Lukas','Erik','Hannes',
+  'Takeshi','Hiroshi','Kenji','Ryu','Daichi','Yusuke',
+  'Emeka','Kwame','Kofi','Amadou','Ibrahim','Moussa','Cédric',
+  'Tyler','Caleb','Jordan','Darnell','Marcus','DeShawn','Jaylen',
+  'Cristóbal','Rodrigo','Hernán','Valentín','Facundo','Agustín',
+  'Søren','Mikkel','Anders','Viktor','Rasmus','Sander',
+  'Bogdan','Andrei','Dragoș','Miroslav','Pavel','Tomáš',
+  'Rhys','Declan','Callum','Kieran','Seamus',
+  // Celebrity / fun crossover names
+  'Elon','Drake','Kanye','Cristiano','Lebron','Tiger','Floyd',
+  'Gordon','Jamie','Gary','Alan','Robbie','David',
+  'Theo','Bruno','Romeo','Fabio','Rocco',
+];
+const NAME_LAST=[
+  // Footballer last names (real or plausible)
+  'García','Martínez','Fernández','López','González','Rodríguez','Sánchez',
+  'Müller','Wagner','Fischer','Bauer','Schreiber','Krüger',
+  'Dubois','Laurent','Moreau','Simon','Michel','Bernard',
+  'Conti','Ferrari','Rossi','Romano','Greco','Mancini',
+  'Silva','Santos','Oliveira','Costa','Pereira','Alves','Carvalho',
+  'Nakamura','Tanaka','Yamamoto','Kobayashi','Watanabe','Suzuki',
+  'Diallo','Koné','Touré','Traoré','Coulibaly','Keita','Diop',
+  'Williams','Johnson','Brown','Davis','Thompson','Jackson',
+  'Van der Berg','De Boer','Bakker','Smit','Visser',
+  'Petrov','Novak','Kovač','Horváth','Szabó',
+  'O\'Brien','Murphy','Kelly','Walsh','Quinn',
+  // Fun/celeb surnames
+  'Ronaldo Jr','Mbappe-Smith','Haaland II','Bellingham','Kane',
+  'Ramsay','Oliver','Lineker','Shearer','Keane',
+  'Musk','Beckham','Bieber','West','Balotelli',
+];
+const NAME_SUFFIXES=['Jr.','II','III','the Magnificent','FC','de la Cruz','van der Meer',''];
+
+function generateName(){
+  const first=randFrom(NAME_FIRST);
+  const last=randFrom(NAME_LAST);
+  // 20% chance add a fun suffix
+  const suffix=Math.random()<0.2?' '+randFrom(NAME_SUFFIXES.filter(s=>s)):'';
+  const name=first+' '+last+suffix;
+  document.getElementById('playerNameInput').value=name;
+  playerName=name;
+  // Subtle bounce on button
+  const btn=document.getElementById('btnGenName');
+  btn.style.transform='scale(0.85)';
+  setTimeout(()=>btn.style.transform='',150);
+}
+
 /* ══════════════════════════════════════════════════════════
    STATE
 ══════════════════════════════════════════════════════════ */
@@ -904,7 +977,12 @@ function init(){
   hide('finalCard');hide('teamAssign');hideEl('modeTabs','show');hideEl('simRow','show');
   hideEl('matchPanel','show');hideEl('bracketPanel','show');hideEl('resultBanner','show');hideEl('postBtns','show');
   document.getElementById('btnSpinTeam').disabled=false;
+  // Generate a fresh name on reset; keep user's name if they typed it
+  if(!document.getElementById('playerNameInput').value.trim()) generateName();
 }
+
+// Auto-generate on page load
+window.addEventListener('DOMContentLoaded',()=>generateName());
 
 /* ══════════════════════════════════════════════════════════
    STEP BAR
@@ -1819,6 +1897,8 @@ function fullReset(){
   ['finalCard','teamAssign'].forEach(id=>hide(id));
   ['modeTabs','simRow'].forEach(id=>hideEl(id,'show'));
   tournamentState=null;
+  document.getElementById('playerNameInput').value='';
+  playerName='';
   init();
 }
 </script>
