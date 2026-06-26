@@ -1196,6 +1196,29 @@ function rerollTeam(){
   setAssignedTeam(randFrom(others));
 }
 
+function showTeamAssignReel(country){
+  assignedTeam={country,str:STR[country]||72};
+  const sq=SQUADS[country]||{formation:'4-3-3',xi:[]};
+  document.getElementById('taCountry').textContent=country;
+  document.getElementById('taMeta').textContent=sq.coach?'Coach: '+sq.coach:'';
+  document.getElementById('taFlag').innerHTML=flagImg(country,48,36);
+  document.getElementById('taStr').textContent=assignedTeam.str;
+  renderPitch(country,sq);
+  show('teamAssign');
+  showEl('modeTabs','show');
+  showEl('simRow','show');
+}
+
+function setAssignedTeam(country){
+  assignedTeam={country,str:STR[country]||72};
+  const sq=SQUADS[country]||{formation:'4-3-3',xi:[]};
+  document.getElementById('taCountry').textContent=country;
+  document.getElementById('taMeta').textContent=sq.coach?'Coach: '+sq.coach:'';
+  document.getElementById('taFlag').innerHTML=flagImg(country,48,36);
+  document.getElementById('taStr').textContent=assignedTeam.str;
+  renderPitch(country,sq);
+}
+
 /* ══════════════════════════════════════════════════════════
    SIM MODE
 ══════════════════════════════════════════════════════════ */
@@ -1635,80 +1658,157 @@ async function simulateBracketRound(section,grid,btn,roundIdx){
 }
 
 async function showKOMatchLive(card,tA,tB,res,stageName,roundIdx){
+  const ts=tournamentState; // captured so inner scope always resolves correctly
   const sqA=SQUADS[tA.name]||{formation:'4-3-3',xi:[]};
   const sqB=SQUADS[tB.name]||{formation:'4-3-3',xi:[]};
+
   function xi(sq,right){
     const p=(sq.xi||[]).slice(1,6);
     return '<div style="font-size:10px;color:var(--text3);line-height:1.7;'+(right?'text-align:right':'')+'">'
       +'<div style="color:var(--text2);margin-bottom:1px">'+sq.formation+'</div>'
       +p.map(n=>'<div>'+n.split(/\s+/).pop()+'</div>').join('')+'</div>';
   }
-  card.style.cssText='background:var(--surface);border:1px solid var(--gold);border-radius:var(--radius-lg);padding:14px;margin-bottom:4px;grid-column:1/-1';
+
+  card.style.cssText='background:var(--surface);border:1px solid var(--gold);border-radius:var(--radius-lg);padding:14px;margin-bottom:4px;grid-column:1/-1;transition:border-color .3s';
   card.innerHTML=
     '<div style="text-align:center;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:10px">'+stageName+'</div>'
     +'<div style="display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:start;margin-bottom:12px">'
       +'<div><div style="display:flex;align-items:center;gap:5px;margin-bottom:3px">'+flagImg(tA.name,22,16)+'<span style="font-family:Bebas Neue,sans-serif;font-size:15px;color:'+(tA.isMe?'var(--gold)':'var(--text)')+'">'+tA.name+'</span></div>'
       +'<div style="font-size:10px;color:var(--text3);margin-bottom:4px">Str '+tA.str+'</div>'+xi(sqA,false)+'</div>'
-      +'<div style="text-align:center;padding:0 8px"><div class="kscore" style="font-family:Bebas Neue,sans-serif;font-size:40px;color:var(--gold);line-height:1">0-0</div>'
-      +'<div class="ktime" style="font-size:10px;color:var(--text3);margin-top:1px">KO</div></div>'
+      +'<div style="text-align:center;padding:0 8px">'
+        +'<div class="kscore" style="font-family:Bebas Neue,sans-serif;font-size:44px;color:var(--gold);line-height:1;transition:transform .15s,color .15s">0–0</div>'
+        +'<div class="ktime" style="font-size:11px;color:var(--text3);margin-top:2px;letter-spacing:.06em">KO</div>'
+      +'</div>'
       +'<div style="text-align:right"><div style="display:flex;align-items:center;gap:5px;margin-bottom:3px;justify-content:flex-end">'+flagImg(tB.name,22,16)+'<span style="font-family:Bebas Neue,sans-serif;font-size:15px;color:'+(tB.isMe?'var(--gold)':'var(--text)')+'">'+tB.name+'</span></div>'
       +'<div style="font-size:10px;color:var(--text3);margin-bottom:4px;text-align:right">Str '+tB.str+'</div>'+xi(sqB,true)+'</div>'
     +'</div>'
-    +'<div class="klog" style="background:var(--dark3);border-radius:8px;padding:8px 12px;font-size:12px;min-height:28px;max-height:150px;overflow-y:auto;margin-bottom:8px"></div>'
+    +'<div class="klog" style="background:var(--dark3);border-radius:8px;padding:8px 12px;font-size:12px;min-height:32px;max-height:180px;overflow-y:auto;margin-bottom:8px"></div>'
+    +'<div class="kstats" style="display:flex;gap:12px;font-size:11px;color:var(--text3);margin-bottom:8px;padding:6px 10px;background:rgba(0,0,0,.2);border-radius:6px;display:none"></div>'
     +'<div class="kresult"></div>';
 
-  // All queries scoped to THIS card — no getElementById
   const scoreEl=card.querySelector('.kscore');
   const timeEl=card.querySelector('.ktime');
   const logEl=card.querySelector('.klog');
+  const statsEl=card.querySelector('.kstats');
   const resultEl=card.querySelector('.kresult');
 
-  function mins(n){const m=[];for(let i=0;i<n;i++)m.push(randInt(1,90));return m.sort((a,b)=>a-b);}
-  const aMins=mins(res.ag),bMins=mins(res.bg);
+  function addLog(html,color){
+    const row=document.createElement('div');
+    row.style.cssText='padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04);color:'+(color||'var(--text2)');
+    row.innerHTML=html;
+    logEl.appendChild(row);logEl.scrollTop=logEl.scrollHeight;
+  }
+  function flashScore(color){
+    scoreEl.style.transform='scale(1.25)';
+    scoreEl.style.color=color||'var(--gold)';
+    setTimeout(()=>{scoreEl.style.transform='scale(1)';scoreEl.style.color='var(--gold)';},350);
+  }
+
+  function makeMins(n){const m=[];for(let i=0;i<n;i++)m.push(randInt(1,90));return m.sort((a,b)=>a-b);}
+  const aMins=makeMins(res.ag),bMins=makeMins(res.bg);
   const aScorers=getScorers(tA.name,res.ag,tA.isMe);
   const bScorers=getScorers(tB.name,res.bg,tB.isMe);
+
+  // Non-goal atmospheric events
+  const EXTRA_TYPES=[
+    {txt:'⚡ Shot off the post',color:'var(--text2)'},
+    {txt:'🧤 Brilliant save',color:'var(--text2)'},
+    {txt:'🟨 Yellow card',color:'var(--gold)'},
+    {txt:'💨 Effort over the bar',color:'var(--text3)'},
+    {txt:'🔄 Dangerous break broken up',color:'var(--text3)'},
+    {txt:'🎯 Curling shot — just wide',color:'var(--text2)'},
+    {txt:'⚠️ VAR check — no penalty',color:'var(--text2)'},
+  ];
   const events=[];
-  aScorers.forEach((s,i)=>events.push({min:aMins[i],team:tA,scorer:s,side:'a'}));
-  bScorers.forEach((s,i)=>events.push({min:bMins[i],team:tB,scorer:s,side:'b'}));
+  aScorers.forEach((s,i)=>events.push({min:aMins[i],team:tA,scorer:s,side:'a',isGoal:true}));
+  bScorers.forEach((s,i)=>events.push({min:bMins[i],team:tB,scorer:s,side:'b',isGoal:true}));
+  const numExtra=randInt(3,6);
+  for(let i=0;i<numExtra;i++){
+    const isA=Math.random()<0.5;
+    const team=isA?tA:tB;
+    const sq=isA?sqA:sqB;
+    const pool=(sq.xi||[]).slice(1).filter(Boolean);
+    const player=pool.length?randFrom(pool).split(/\s+/).pop():team.name;
+    const et=randFrom(EXTRA_TYPES);
+    events.push({min:randInt(2,93),team,player,isGoal:false,txt:et.txt,color:et.color});
+  }
   events.sort((a,b)=>a.min-b.min);
 
-  let cA=0,cB=0;
-  if(!events.length) logEl.innerHTML='<div style="color:var(--text3);text-align:center">0-0 No goals</div>';
+  let cA=0,cB=0,htDone=false;
+  if(!events.length) addLog('⚽ 0–0 — goalless','var(--text3)');
+
   for(const ev of events){
-    await sleep(350);
-    if(ev.side==='a')cA++;else cB++;
-    scoreEl.textContent=cA+'-'+cB;
+    if(!htDone&&ev.min>45){
+      htDone=true;
+      await sleep(180);
+      addLog(`<span style="color:var(--text3);font-style:italic">— Half time · ${cA}–${cB} —</span>`,'var(--text3)');
+      await sleep(350);
+    }
+    await sleep(ev.isGoal?520:200);
     timeEl.textContent=ev.min+"'";
-    const myGoal=ev.team.isMe&&playerName&&ev.scorer===playerName.split(/\s+/).pop();
-    const row=document.createElement('div');
-    row.style.cssText='padding:2px 0;border-bottom:1px solid rgba(255,255,255,.04);color:'+(ev.team.isMe?'var(--gold)':'var(--text2)');
-    row.innerHTML='<b>'+ev.min+"'</b> — "+(myGoal?'<strong style="color:var(--gold)">'+playerName+'</strong>':ev.scorer)+' <span style="color:var(--text3)">('+ev.team.name+')</span>';
-    logEl.appendChild(row); logEl.scrollTop=logEl.scrollHeight;
+
+    if(ev.isGoal){
+      if(ev.side==='a')cA++;else cB++;
+      scoreEl.textContent=cA+'–'+cB;
+      const myGoal=ev.team.isMe&&playerName&&ev.scorer===playerName.split(/\s+/).pop();
+      const scorerName=myGoal?'<strong style="color:var(--gold)">'+playerName+'</strong>':ev.scorer;
+      const goalColor=ev.team.isMe?'var(--gold)':'var(--text)';
+      addLog('⚽ <b>'+ev.min+"'</b> — GOAL! "+scorerName+' <span style="color:var(--text3)">('+ev.team.name+')</span>',goalColor);
+      flashScore(ev.team.isMe?'var(--green-light)':undefined);
+      if(myGoal){
+        card.style.borderColor='var(--green-light)';
+        setTimeout(()=>card.style.borderColor='var(--gold)',800);
+      }
+    } else {
+      addLog('<b>'+ev.min+"'</b> <span style=\"color:var(--text3)\">"+ev.txt+' — '+ev.player+' ('+ev.team.name+')</span>',ev.color||'var(--text3)');
+    }
   }
+
   await sleep(200);
-  timeEl.textContent='FT';
+  timeEl.textContent='90\'';
+  await sleep(150);
+  if(!htDone) addLog('<span style="color:var(--text3);font-style:italic">— Half time · '+cA+'–'+cB+' —</span>','var(--text3)');
+
   if(res.pens){
-    await sleep(200);
-    const pr=document.createElement('div');
-    pr.style.cssText='text-align:center;font-size:12px;color:var(--text2);padding:5px 0;border-top:1px solid var(--border);margin-top:4px';
-    pr.innerHTML='Pens: <b>'+res.pa+'-'+res.pb+'</b> — '+res.winner.name+' win';
-    logEl.appendChild(pr); logEl.scrollTop=logEl.scrollHeight;
+    timeEl.textContent='AET';
+    await sleep(300);
+    addLog('<span style="color:var(--text3);font-style:italic">— Extra time: no change —</span>','var(--text3)');
+    await sleep(400);
+    timeEl.textContent='Pens';
+    const penWon=res.winner===tA?res.pa>res.pb:res.pb>res.pa;
+    addLog('🎯 Penalty shootout: <b>'+res.pa+'–'+res.pb+'</b> — '+res.winner.name+' advance',res.winner.isMe?'var(--gold)':'var(--text2)');
+    flashScore(res.winner.isMe?'var(--green-light)':'var(--red)');
     await sleep(200);
   }
+
+  timeEl.textContent='FT';
+
+  // Match stats panel
+  const shotsA=cA+randInt(2,7), shotsB=cB+randInt(2,7);
+  const possA=Math.max(30,Math.min(70,Math.round(50+(tA.str-tB.str)*0.3+randInt(-8,8))));
+  statsEl.style.display='flex';
+  statsEl.innerHTML=
+    '<span style="flex:1;text-align:left"><b style="color:var(--text2)">'+shotsA+'</b> shots</span>'
+    +'<span style="color:var(--text3)">|</span>'
+    +'<span style="flex:1;text-align:center"><b style="color:var(--text2)">'+possA+'%</b> poss</span>'
+    +'<span style="color:var(--text3)">|</span>'
+    +'<span style="flex:1;text-align:right">'+shotsB+' shots</span>';
+  await sleep(200);
 
   const won=res.winner.isMe;
   const nextStage=(ts.stageNames[roundIdx+1]||'the Final').toUpperCase();
 
-  // This Promise resolves ONLY when user clicks — or immediately on loss
   await new Promise(function(resolve){
-    resultEl.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:4px">'
-      +'<span style="font-family:Bebas Neue,sans-serif;font-size:18px;letter-spacing:.06em;color:'+(won?'var(--green-light)':'var(--red)')+'">'+( won?'THROUGH TO '+nextStage:'ELIMINATED')+'</span>'
-      +(won?'<button class="spin-btn kcont" style="padding:9px 18px;font-size:14px;flex-shrink:0">Continue</button>':'')
+    const winColor=won?'var(--green-light)':'var(--red)';
+    const winLabel=won?'✓ THROUGH TO '+nextStage:'✗ ELIMINATED';
+    resultEl.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0 4px;border-top:1px solid var(--border)">'
+      +'<span style="font-family:Bebas Neue,sans-serif;font-size:18px;letter-spacing:.06em;color:'+winColor+'">'+winLabel+'</span>'
+      +(won?'<button class="spin-btn kcont" style="padding:9px 18px;font-size:14px;flex-shrink:0">Continue →</button>':'')
       +'</div>';
     if(won){
       card.querySelector('.kcont').addEventListener('click',resolve,{once:true});
     } else {
-      setTimeout(resolve,500);
+      setTimeout(resolve,600);
     }
   });
 }
