@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Build-A-Footballer · WC 2026</title>
+<title>Franken Footballer · WC 2026</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -260,20 +260,26 @@ footer{text-align:center;padding:30px 0 16px;font-size:11px;color:var(--text3)}
 
 <header>
   <div class="eyebrow">FIFA World Cup 2026</div>
-  <h1>Build-A<br><em>Footballer</em></h1>
+  <h1>Franken<br><em>Footballer</em></h1>
   <p>Spin a nation. Pick a player. Steal one stat. Nine rounds.<br>One Frankenstein footballer. One World Cup.</p>
 </header>
 
-<!-- PLAYER NAME -->
-<div class="name-panel">
-  <div style="flex:1">
-    <div class="name-lbl">Your player's name</div>
-    <div class="name-input-wrap">
-      <input class="name-input" id="playerNameInput" type="text" maxlength="40" placeholder="Generate or type a name…" oninput="playerName=this.value.trim()">
+<!-- INTRO: name entry screen (shown before game starts) -->
+<div id="introPanel">
+  <div class="name-panel">
+    <div style="flex:1">
+      <div class="name-lbl">What's your player called?</div>
+      <div class="name-input-wrap">
+        <input class="name-input" id="playerNameInput" type="text" maxlength="40" placeholder="Enter name…" oninput="playerName=this.value.trim()">
+      </div>
     </div>
+    <button class="name-regen" id="btnGenName" onclick="generateName()" title="Generate random name">🎲</button>
   </div>
-  <button class="name-regen" id="btnGenName" onclick="generateName()" title="Generate random name">🎲</button>
+  <button class="spin-btn" id="btnStartBuilding" onclick="startBuilding()" style="width:100%;font-size:16px;padding:14px">▶ Start Building</button>
 </div>
+
+<!-- GAME CONTENT (hidden until Start Building) -->
+<div id="gameContent" style="display:none">
 
 <!-- STEP INDICATOR -->
 <div class="steps" id="stepBar"></div>
@@ -433,7 +439,9 @@ footer{text-align:center;padding:30px 0 16px;font-size:11px;color:var(--text3)}
   <button class="btn-reset" onclick="fullReset()">↺ New Player</button>
 </div>
 
-<footer>Build-A-Footballer · WC 2026 Edition · All active international squads</footer>
+</div><!-- /gameContent -->
+
+<footer>Franken Footballer · WC 2026 Edition · All active international squads</footer>
 </div>
 
 <script>
@@ -458,11 +466,14 @@ const ISO={
 };
 
 // Returns an <img> element HTML for flags
+// Uses flagcdn.com width-only format (w20/w24/w32/w40/w48/w64/w80) — more reliable than WxH
+const FLAG_CDN_WIDTHS=[20,24,28,32,40,48,56,64,80];
 function flagImg(name, w, h){
   var iso=ISO[name];
   w=w||32; h=h||24;
   if(!iso) return '<span style="font-size:'+Math.round(h*1.1)+'px">🌐</span>';
-  return '<img src="https://flagcdn.com/'+w+'x'+h+'/'+iso+'.png" width="'+w+'" height="'+h+'" style="border-radius:3px;display:block">';
+  const cw=FLAG_CDN_WIDTHS.reduce((a,b)=>Math.abs(b-w)<Math.abs(a-w)?b:a);
+  return '<img src="https://flagcdn.com/w'+cw+'/'+iso+'.png" width="'+w+'" height="'+h+'" alt="'+name+'" style="border-radius:3px;display:block">';
 }
 // Convenience: flag for inline use (small)
 function flag(name){ return flagImg(name, 24, 18); }
@@ -977,11 +988,17 @@ function init(){
   hide('finalCard');hide('teamAssign');hideEl('modeTabs','show');hideEl('simRow','show');
   hideEl('matchPanel','show');hideEl('bracketPanel','show');hideEl('resultBanner','show');hideEl('postBtns','show');
   document.getElementById('btnSpinTeam').disabled=false;
-  // Generate a fresh name on reset; keep user's name if they typed it
-  if(!document.getElementById('playerNameInput').value.trim()) generateName();
 }
 
-// Auto-generate on page load
+function startBuilding(){
+  playerName=document.getElementById('playerNameInput').value.trim();
+  if(!playerName){ generateName(); playerName=document.getElementById('playerNameInput').value.trim(); }
+  document.getElementById('introPanel').style.display='none';
+  document.getElementById('gameContent').style.display='block';
+  init();
+}
+
+// Auto-generate name on page load
 window.addEventListener('DOMContentLoaded',()=>generateName());
 
 /* ══════════════════════════════════════════════════════════
@@ -1511,37 +1528,117 @@ async function runGroupStage(groupData,myGroup,myC){
     matchDiv.addEventListener('play',async function(){
       this.querySelector('button').remove();
       const res=simGroup(home,away);
-      const log=document.createElement('div');
-      log.style.cssText='margin-top:8px';
-      const scoreLine=document.createElement('div');
-      scoreLine.style.cssText='text-align:center;font-family:Bebas Neue,sans-serif;font-size:36px;color:var(--gold);letter-spacing:.06em;margin-bottom:6px';
-      scoreLine.textContent='0 – 0';
-      log.appendChild(scoreLine);
-      const goalLog=document.createElement('div');
-      goalLog.style.cssText='background:var(--dark3);border-radius:8px;padding:8px 12px;font-size:12px;min-height:32px';
-      log.appendChild(goalLog);
-      this.appendChild(log);
+      const isMyMatch=home.isMe||away.isMe;
+      if(isMyMatch) matchDiv.style.borderColor='var(--gold)';
 
-      const events=[];
-      (res.aScorers||[]).forEach((s,i)=>events.push({min:res.aMins[i],team:home,scorer:s,side:'a'}));
-      (res.bScorers||[]).forEach((s,i)=>events.push({min:res.bMins[i],team:away,scorer:s,side:'b'}));
-      events.sort((a,b)=>a.min-b.min);
-      let cA=0,cB=0;
-      for(const ev of events){
-        await sleep(300);
-        if(ev.side==='a')cA++;else cB++;
-        scoreLine.textContent=cA+' – '+cB;
+      // Build match UI
+      const matchUI=document.createElement('div');
+      matchUI.style.cssText='margin-top:10px';
+
+      // Header with flags + score
+      const hdr=document.createElement('div');
+      hdr.style.cssText='display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;margin-bottom:10px';
+      hdr.innerHTML=
+        '<div style="text-align:left;display:flex;align-items:center;gap:6px">'
+          +flagImg(home.name,28,21)
+          +'<span style="font-family:Bebas Neue,sans-serif;font-size:15px;color:'+(home.isMe?'var(--gold)':'var(--text)')+'">'+home.name+'</span>'
+        +'</div>'
+        +'<div style="text-align:center">'
+          +'<div class="gm-score" style="font-family:Bebas Neue,sans-serif;font-size:38px;color:var(--gold);line-height:1;transition:transform .15s">0–0</div>'
+          +'<div class="gm-time" style="font-size:10px;color:var(--text3);letter-spacing:.06em">KO</div>'
+        +'</div>'
+        +'<div style="text-align:right;display:flex;align-items:center;gap:6px;justify-content:flex-end">'
+          +'<span style="font-family:Bebas Neue,sans-serif;font-size:15px;color:'+(away.isMe?'var(--gold)':'var(--text)')+'">'+away.name+'</span>'
+          +flagImg(away.name,28,21)
+        +'</div>';
+      matchUI.appendChild(hdr);
+
+      // Event log
+      const goalLog=document.createElement('div');
+      goalLog.style.cssText='background:var(--dark3);border-radius:8px;padding:8px 12px;font-size:12px;min-height:32px;max-height:160px;overflow-y:auto;margin-bottom:8px';
+      matchUI.appendChild(goalLog);
+
+      // Stats strip (shown after FT)
+      const statsRow=document.createElement('div');
+      statsRow.style.cssText='display:none;gap:12px;font-size:11px;color:var(--text3);padding:5px 8px;background:rgba(0,0,0,.2);border-radius:6px;margin-bottom:8px';
+      matchUI.appendChild(statsRow);
+
+      this.appendChild(matchUI);
+
+      const scoreEl=matchUI.querySelector('.gm-score');
+      const timeEl=matchUI.querySelector('.gm-time');
+
+      function addLog(html,color){
         const r=document.createElement('div');
-        r.style.cssText='padding:2px 0;border-bottom:1px solid rgba(255,255,255,.04);color:'+(ev.team.isMe?'var(--gold)':'var(--text2)');
-        r.innerHTML='⚽ <b>'+ev.min+"'</b> — "+ev.scorer+' <span style="color:var(--text3)">('+ev.team.name+')</span>';
-        goalLog.appendChild(r);
+        r.style.cssText='padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04);color:'+(color||'var(--text2)');
+        r.innerHTML=html; goalLog.appendChild(r); goalLog.scrollTop=goalLog.scrollHeight;
       }
-      if(events.length===0) goalLog.innerHTML='<div style="color:var(--text3);text-align:center">No goals</div>';
+      function flashScore(col){
+        scoreEl.style.transform='scale(1.22)';
+        scoreEl.style.color=col||'var(--gold)';
+        setTimeout(()=>{scoreEl.style.transform='scale(1)';scoreEl.style.color='var(--gold)';},300);
+      }
+
+      // Build event list: goals + atmospheric extras
+      const EXTRA=[
+        {txt:'⚡ Shot off the post',c:'var(--text2)'},
+        {txt:'🧤 Brilliant save',c:'var(--text2)'},
+        {txt:'🟨 Yellow card',c:'var(--gold)'},
+        {txt:'💨 Effort over the bar',c:'var(--text3)'},
+        {txt:'🔄 Chance broken up',c:'var(--text3)'},
+        {txt:'🎯 Curling shot — just wide',c:'var(--text2)'},
+      ];
+      const events=[];
+      (res.aScorers||[]).forEach((s,i)=>events.push({min:res.aMins[i],team:home,scorer:s,side:'a',isGoal:true}));
+      (res.bScorers||[]).forEach((s,i)=>events.push({min:res.bMins[i],team:away,scorer:s,side:'b',isGoal:true}));
+      for(let i=0;i<randInt(2,5);i++){
+        const isA=Math.random()<0.5;
+        const t=isA?home:away;
+        const sq=SQUADS[t.name];
+        const pool=sq?(sq.xi||[]).slice(1).filter(Boolean):[];
+        const pl=pool.length?randFrom(pool).split(/\s+/).pop():t.name;
+        const et=randFrom(EXTRA);
+        events.push({min:randInt(2,90),team:t,isGoal:false,txt:et.txt+' — '+pl+' ('+t.name+')',c:et.c});
+      }
+      events.sort((a,b)=>a.min-b.min);
+
+      let cA=0,cB=0,htDone=false;
+      if(!events.length) addLog('No goals in this match','var(--text3)');
+
+      for(const ev of events){
+        if(!htDone&&ev.min>45){
+          htDone=true;
+          await sleep(150);
+          addLog('<span style="font-style:italic">— Half time · '+cA+'–'+cB+' —</span>','var(--text3)');
+          await sleep(300);
+        }
+        await sleep(ev.isGoal?450:180);
+        timeEl.textContent=ev.min+"'";
+        if(ev.isGoal){
+          if(ev.side==='a')cA++;else cB++;
+          scoreEl.textContent=cA+'–'+cB;
+          const myGoal=ev.team.isMe&&playerName&&ev.scorer===playerName.split(/\s+/).pop();
+          const nm=myGoal?'<strong style="color:var(--gold)">'+playerName+'</strong>':ev.scorer;
+          addLog('⚽ <b>'+ev.min+"'</b> GOAL! "+nm+' <span style="color:var(--text3)">('+ev.team.name+')</span>',ev.team.isMe?'var(--gold)':'var(--text)');
+          flashScore(ev.team.isMe?'var(--green-light)':undefined);
+          if(myGoal){ matchDiv.style.borderColor='var(--green-light)'; setTimeout(()=>matchDiv.style.borderColor=isMyMatch?'var(--gold)':'var(--border2)',700); }
+        } else {
+          addLog('<b>'+ev.min+"'</b> <span style='color:var(--text3)'>"+ev.txt+'</span>',ev.c||'var(--text3)');
+        }
+      }
+      if(!htDone) addLog('<span style="font-style:italic">— Half time · '+cA+'–'+cB+' —</span>','var(--text3)');
       await sleep(200);
+      timeEl.textContent='FT';
+
+      // Stats
+      const shotsA=cA+randInt(2,7),shotsB=cB+randInt(2,7);
+      const possA=Math.max(30,Math.min(70,Math.round(50+(home.str-away.str)*0.3+randInt(-8,8))));
+      statsRow.style.display='flex';
+      statsRow.innerHTML='<span style="flex:1;text-align:left"><b style="color:var(--text2)">'+shotsA+'</b> shots</span><span>|</span><span style="flex:1;text-align:center"><b style="color:var(--text2)">'+possA+'%</b> poss</span><span>|</span><span style="flex:1;text-align:right">'+shotsB+' shots</span>';
 
       const isHomeMe=home.isMe,myG=isHomeMe?res.ag:res.bg,oppG=isHomeMe?res.bg:res.ag;
       let outcomeHtml='';
-      if(home.isMe||away.isMe){
+      if(isMyMatch){
         const oc=myG>oppG?'WIN':myG<oppG?'LOSS':'DRAW';
         const col=myG>oppG?'var(--green-light)':myG<oppG?'var(--red)':'var(--gold)';
         outcomeHtml='<span style="font-family:Bebas Neue,sans-serif;font-size:16px;color:'+col+'">'+oc+'</span>';
@@ -1897,9 +1994,12 @@ function fullReset(){
   ['finalCard','teamAssign'].forEach(id=>hide(id));
   ['modeTabs','simRow'].forEach(id=>hideEl(id,'show'));
   tournamentState=null;
+  // Return to intro screen with fresh name
+  document.getElementById('gameContent').style.display='none';
+  document.getElementById('introPanel').style.display='block';
   document.getElementById('playerNameInput').value='';
   playerName='';
-  init();
+  generateName();
 }
 </script>
 </body>
